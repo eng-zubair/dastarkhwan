@@ -17,6 +17,8 @@ export type Recipe = {
   halal: boolean;
   /** True when the recipe was written by Gemini rather than taken from TheMealDB. */
   aiGenerated?: boolean;
+  /** True when TheMealDB's method was missing or too thin, so Gemini wrote the steps. */
+  aiSteps?: boolean;
   description?: string;
   totalTime?: string;
   servings?: number;

@@ -1,4 +1,5 @@
 import "server-only";
+import { cacheLife } from "next/cache";
 import { askJson, geminiEnabled } from "./gemini";
 import { isHalal } from "./halal";
 import {
@@ -241,6 +242,40 @@ function basicReply(intent: Intent, count: number): string {
   return urdu
     ? `Aap ke liye ${count} recipes mili hain. Kisi bhi card par click karke poori recipe dekhein.`
     : `I found ${count} recipes for you. Open any card to see the full recipe.`;
+}
+
+/** TheMealDB sometimes has no real method, e.g. "Make and enjoy" for Bread omelette. */
+export function hasThinMethod(recipe: Recipe) {
+  return recipe.steps.join(" ").length < 120;
+}
+
+/**
+ * Writes cooking steps for a TheMealDB recipe whose own method is too thin. Cached per recipe,
+ * so Gemini runs once for each. Throws when Gemini is off or fails, and failures are not cached.
+ */
+export async function writeMethod(id: string): Promise<string[]> {
+  "use cache";
+  cacheLife("weeks");
+  if (!geminiEnabled()) throw new Error("Gemini is not configured");
+  const recipe = await getRecipe(id);
+  if (!recipe) throw new Error(`Recipe ${id} not found`);
+  const ingredients = recipe.ingredients.map((i) => `${i.measure} ${i.name}`.trim()).join("; ");
+  const out = await askJson<{ steps: string[] }>(
+    `Write the method for "${recipe.title}" (${[recipe.area, recipe.category].filter(Boolean).join(", ")}).\n` +
+      `Ingredients: ${ingredients}.\nThe recipe's own method only says: """${recipe.steps.join(" ")}"""\n` +
+      `Use these ingredients only (common pantry items like oil and water are fine). Write 4 to 8 clear steps in ` +
+      `English, one action each, with heat levels and durations in minutes so the app can offer timers. Mention amounts naturally: if a ` +
+      `measure has no unit, say something sensible instead (e.g. "half a teaspoon of salt", not "0.5 salt").`,
+    {
+      type: "object",
+      properties: { steps: { type: "array", items: { type: "string" } } },
+      required: ["steps"],
+    },
+    SYSTEM,
+  );
+  const steps = out.steps.map((s) => s.trim()).filter(Boolean);
+  if (steps.length < 2) throw new Error("Gemini returned too few steps");
+  return steps;
 }
 
 export async function askChef(message: string): Promise<ChefResponse> {

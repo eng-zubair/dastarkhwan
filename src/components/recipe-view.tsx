@@ -144,12 +144,16 @@ export function RecipeView({ recipe }: { recipe: Recipe }) {
             <div className="flex items-center gap-2">
               <ClipboardList className="size-4 text-brand" />
               <dt className="sr-only">Ingredients</dt>
-              <dd className="font-semibold">{recipe.ingredients.length} ingredients</dd>
+              <dd className="font-semibold">
+                {recipe.ingredients.length} {recipe.ingredients.length === 1 ? "ingredient" : "ingredients"}
+              </dd>
             </div>
             <div className="flex items-center gap-2">
               <ListOrdered className="size-4 text-brand" />
               <dt className="sr-only">Steps</dt>
-              <dd className="font-semibold">{recipe.steps.length} steps</dd>
+              <dd className="font-semibold">
+                {recipe.steps.length} {recipe.steps.length === 1 ? "step" : "steps"}
+              </dd>
             </div>
           </dl>
 
@@ -282,6 +286,13 @@ export function RecipeView({ recipe }: { recipe: Recipe }) {
           <h2 id="method" className="font-display text-2xl font-semibold">
             Method
           </h2>
+          {recipe.aiSteps && (
+            <p className="mt-4 flex gap-3 rounded-2xl border border-brand/25 bg-brand-soft/50 p-4 text-sm">
+              <Sparkles className="size-5 shrink-0 text-brand-strong" />
+              The original recipe had almost no method, so these steps were written by AI from the ingredients. Use
+              them as a guide and adjust as you cook.
+            </p>
+          )}
           <ol className="mt-6 space-y-6">
             {recipe.steps.map((step, i) => {
               const secs = findDuration(step);

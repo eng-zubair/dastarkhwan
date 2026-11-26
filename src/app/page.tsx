@@ -1,69 +1,159 @@
+import { Suspense } from "react";
 import Image from "next/image";
+import Link from "next/link";
+import { ArrowRight, ChefHat, Mic, ShieldCheck, Timer } from "lucide-react";
+import { ChefPanel } from "@/components/chef-panel";
+import { RecipeGrid } from "@/components/recipe-grid";
+import { GridSkeleton } from "@/components/skeletons";
+import { FEATURED_AREAS, getCategories, getDesiRecipes } from "@/lib/mealdb";
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <>
+      <section className="hero-glow relative overflow-hidden">
+        <div className="mx-auto max-w-6xl px-4 pb-16 pt-14 text-center sm:px-6 sm:pt-20">
+          <p className="inline-flex animate-rise items-center gap-2 rounded-full border border-line bg-surface/70 px-3 py-1 text-xs font-semibold text-muted backdrop-blur">
+            <span className="size-1.5 rounded-full bg-leaf" /> AI chef · English, Urdu &amp; Roman Urdu
           </p>
+          <h1
+            className="mx-auto mt-6 max-w-3xl animate-rise font-display text-5xl font-semibold leading-[1.02] tracking-tight text-balance sm:text-7xl"
+            style={{ animationDelay: "60ms" }}
+          >
+            Aaj kya <span className="italic text-brand">pakayein?</span>
+          </h1>
+          <p
+            className="mx-auto mt-5 max-w-xl animate-rise text-lg text-muted text-pretty"
+            style={{ animationDelay: "120ms" }}
+          >
+            Tell the chef what&apos;s in your kitchen or what you&apos;re craving. Get real recipes, step-by-step
+            cooking mode and timers.
+          </p>
+          <div className="mt-10 animate-rise" style={{ animationDelay: "180ms" }}>
+            <ChefPanel />
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+      </section>
+
+      <section className="mx-auto max-w-6xl px-4 sm:px-6">
+        <div className="grid gap-4 sm:grid-cols-3">
+          {[
+            { icon: ChefHat, title: "Cooking mode", text: "One step at a time, big text, screen stays awake." },
+            { icon: Timer, title: "Smart timers", text: "Times in every step become one-tap timers." },
+            { icon: ShieldCheck, title: "Halal filter", text: "Pork & alcohol recipes hidden by default." },
+          ].map(({ icon: Icon, title, text }) => (
+            <div key={title} className="flex gap-4 rounded-3xl border border-line bg-surface p-5">
+              <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand">
+                <Icon className="size-5" />
+              </span>
+              <div>
+                <h2 className="font-semibold">{title}</h2>
+                <p className="mt-0.5 text-sm text-muted">{text}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="mx-auto mt-20 max-w-6xl px-4 sm:px-6">
+        <SectionHeading
+          eyebrow="دیسی ذائقے"
+          title="Desi Dastarkhwan"
+          text="Handi, dal, biryani and friends from South Asia & Afghanistan."
+          href="/search?desi=1"
+        />
+        <Suspense fallback={<GridSkeleton count={4} layout="row" />}>
+          <DesiRow />
+        </Suspense>
+      </section>
+
+      <section className="mx-auto mt-20 max-w-6xl px-4 sm:px-6">
+        <SectionHeading title="Browse by category" text="From quick breakfasts to slow-cooked lamb." href="/search" />
+        <Suspense fallback={<div className="h-48 animate-pulse rounded-3xl bg-surface-2" />}>
+          <Categories />
+        </Suspense>
+      </section>
+
+      <section className="mx-auto mt-20 max-w-6xl px-4 sm:px-6">
+        <SectionHeading title="Travel by taste" text="Pick a cuisine and explore." />
+        <div className="flex flex-wrap gap-2">
+          {FEATURED_AREAS.map((area) => (
+            <Link
+              key={area}
+              href={`/search?a=${encodeURIComponent(area)}`}
+              className="rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium transition-all hover:-translate-y-0.5 hover:border-brand/50 hover:text-brand-strong"
+            >
+              {area}
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <section className="mx-auto mt-20 max-w-6xl px-4 sm:px-6">
+        <div className="flex flex-col items-start gap-4 rounded-[2rem] bg-ink p-8 text-bg sm:flex-row sm:items-center sm:justify-between sm:p-10">
+          <div>
+            <h2 className="font-display text-3xl font-semibold">Cooking with your hands full?</h2>
+            <p className="mt-2 max-w-lg text-bg/70">
+              Open any recipe, tap <strong>Start cooking mode</strong> and turn on the voice. Dastarkhwan reads every
+              step aloud while you cook.
+            </p>
+          </div>
+          <span className="grid size-14 shrink-0 place-items-center rounded-full bg-brand text-white">
+            <Mic className="size-6" />
+          </span>
+        </div>
+      </section>
+    </>
+  );
+}
+
+function SectionHeading({ eyebrow, title, text, href }: { eyebrow?: string; title: string; text: string; href?: string }) {
+  return (
+    <div className="mb-6 flex items-end justify-between gap-4">
+      <div>
+        {eyebrow && (
+          <p className="font-urdu text-sm text-brand" lang="ur" dir="rtl">
+            {eyebrow}
+          </p>
+        )}
+        <h2 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h2>
+        <p className="mt-1 text-muted">{text}</p>
+      </div>
+      {href && (
+        <Link href={href} className="flex shrink-0 items-center gap-1 text-sm font-semibold text-brand-strong hover:underline">
+          See all <ArrowRight className="size-4" />
+        </Link>
+      )}
+    </div>
+  );
+}
+
+async function DesiRow() {
+  const recipes = await getDesiRecipes();
+  return <RecipeGrid layout="row" recipes={recipes.slice(0, 14)} empty="Desi recipes are taking a break. Try again soon." />;
+}
+
+async function Categories() {
+  const categories = await getCategories();
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+      {categories
+        .filter((c) => c.name !== "Pork")
+        .map((c) => (
+          <Link
+            key={c.name}
+            href={`/search?c=${encodeURIComponent(c.name)}`}
+            className="group flex flex-col items-center rounded-3xl border border-line bg-surface p-4 text-center transition-all hover:-translate-y-1 hover:border-brand/40"
           >
             <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+              src={c.image}
+              alt=""
+              width={120}
+              height={75}
+              className="h-16 w-auto object-contain transition-transform duration-300 group-hover:scale-110"
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+            <span className="mt-2 text-sm font-semibold">{c.name}</span>
+          </Link>
+        ))}
     </div>
   );
 }

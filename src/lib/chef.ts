@@ -1,0 +1,320 @@
+import "server-only";
+import { askJson, geminiEnabled } from "./gemini";
+import { isHalal } from "./halal";
+import {
+  DESI_AREAS,
+  filterIds,
+  getRecipe,
+  resolveIngredient,
+  searchByName,
+} from "./mealdb";
+import type { ChefResponse, Recipe } from "./types";
+import { toSummary } from "./types";
+
+const CATEGORIES = [
+  "Beef", "Chicken", "Dessert", "Lamb", "Miscellaneous", "Pasta", "Pork", "Seafood",
+  "Side", "Starter", "Vegan", "Vegetarian", "Breakfast", "Goat",
+];
+
+type Language = "english" | "urdu" | "roman_urdu";
+
+type Intent = {
+  language: Language;
+  dishes: string[];
+  ingredients: string[];
+  category: string;
+  area: string;
+  desi: boolean;
+  vegetarian: boolean;
+};
+
+const INTENT_SCHEMA = {
+  type: "object",
+  properties: {
+    language: { type: "string", enum: ["english", "urdu", "roman_urdu"] },
+    dishes: {
+      type: "array",
+      items: { type: "string" },
+      description: "Specific dishes the user named, in their common English spelling, e.g. 'Chicken Karahi', 'Biryani'. Empty if none.",
+    },
+    ingredients: {
+      type: "array",
+      items: { type: "string" },
+      description: "Ingredients the user has or wants, translated to simple singular English, e.g. aloo -> potato, dahi -> yogurt, anda -> egg, palak -> spinach, gosht -> lamb, qeema -> minced beef.",
+    },
+    category: { type: "string", enum: ["", ...CATEGORIES] },
+    area: {
+      type: "string",
+      description: "Country if the user asked for a cuisine, as a country name such as 'India', 'Turkey', 'Italy', 'China'. Empty if none.",
+    },
+    desi: { type: "boolean", description: "True if the user wants Pakistani, Indian or other South Asian (desi) food." },
+    vegetarian: { type: "boolean" },
+  },
+  required: ["language", "dishes", "ingredients", "category", "area", "desi", "vegetarian"],
+};
+
+const RECIPE_SCHEMA = {
+  type: "object",
+  properties: {
+    title: { type: "string" },
+    description: { type: "string", description: "One or two appetising sentences." },
+    area: { type: "string" },
+    category: { type: "string", enum: CATEGORIES },
+    totalTime: { type: "string", description: "e.g. '45 min'" },
+    servings: { type: "integer" },
+    ingredients: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          name: { type: "string" },
+          measure: { type: "string", description: "Quantity and unit, e.g. '500 g', '2 tbsp', '1 tsp'." },
+        },
+        required: ["name", "measure"],
+      },
+    },
+    steps: { type: "array", items: { type: "string" }, description: "Clear steps; mention durations in minutes." },
+  },
+  required: ["title", "description", "area", "category", "totalTime", "servings", "ingredients", "steps"],
+};
+
+const SYSTEM = `You are "Dastarkhwan Chef", a warm and practical cooking assistant for a recipe app
+popular in Pakistan. Only help with food and cooking. Keep dishes halal: never suggest pork or alcohol.`;
+
+const MEAT = /\b(chicken|beef|lamb|mutton|goat|pork|bacon|fish|prawn|shrimp|salmon|tuna|meat|mince|sausage|anchov)/i;
+
+const URDU_WORDS: Record<string, string> = {
+  aloo: "potato", alu: "potato", dahi: "yogurt", anda: "egg", anday: "egg", ande: "egg",
+  murgh: "chicken", murghi: "chicken", gosht: "lamb", qeema: "beef", keema: "beef",
+  palak: "spinach", pyaz: "onion", piyaz: "onion", tamatar: "tomato", chawal: "rice",
+  daal: "lentils", dal: "lentils", chana: "chickpeas", chanay: "chickpeas", gobi: "cauliflower",
+  bhindi: "okra", machli: "fish", doodh: "milk", paneer: "paneer", lehsan: "garlic", adrak: "ginger",
+  baingan: "aubergine", gajar: "carrot", matar: "peas", makhan: "butter",
+};
+
+const COMMON = new Set([
+  "chicken", "beef", "lamb", "fish", "egg", "eggs", "potato", "potatoes", "rice", "tomato",
+  "tomatoes", "onion", "onions", "yogurt", "spinach", "cheese", "pasta", "lentils", "chickpeas",
+  "mushroom", "mushrooms", "prawns", "salmon", "garlic", "carrot", "peas", "cauliflower", "okra",
+  "milk", "butter", "aubergine", "paneer", "noodles", "bread", "tofu", "beans",
+]);
+
+const DISH_WORDS = new Set([
+  "biryani", "karahi", "korma", "nihari", "haleem", "tikka", "kebab", "kabab", "pulao", "pilaf",
+  "curry", "masala", "keema", "kofta", "samosa", "pakora", "paratha", "naan", "halwa", "kheer",
+  "jalfrezi", "vindaloo", "dhansak", "rogan", "tandoori", "shawarma", "lasagne", "pizza", "burger",
+  "soup", "salad", "pie", "cake", "omelette", "pancakes", "risotto", "stew",
+]);
+
+function basicIntent(message: string): Intent {
+  const words = message.toLowerCase().match(/[a-z]+/g) ?? [];
+  const ingredients = new Set<string>();
+  for (const w of words) {
+    if (URDU_WORDS[w]) ingredients.add(URDU_WORDS[w]);
+    else if (COMMON.has(w)) ingredients.add(w);
+  }
+  const desi = /\b(desi|pakistani|indian|biryani|karahi|curry|masala|tikka|nihari|haleem)\b/i.test(message);
+  // "Chicken karahi kaise banayein?" names a dish even though "chicken" is also an ingredient.
+  const dishes = [...new Set(words.filter((w) => DISH_WORDS.has(w)))];
+  return {
+    language: /\b(hai|mein|kya|kaise|banayein|banaon|chahiye|aur)\b/i.test(message) ? "roman_urdu" : "english",
+    dishes: dishes.length > 0 ? dishes : ingredients.size === 0 ? [message.trim()] : [],
+    ingredients: [...ingredients],
+    category: /\b(dessert|sweet|meetha)\b/i.test(message) ? "Dessert" : "",
+    area: "",
+    desi,
+    vegetarian: /\b(veg|vegetarian|sabzi)\b/i.test(message),
+  };
+}
+
+const DESI_TITLE =
+  /\b(bengali|indian|pakistani|punjabi|kashmiri|afghan|tandoori|tikka|masala|biryani|korma|karahi|handi|nihari|haleem|dal|daal|dhal|keema|saag|aloo|paneer|vindaloo|jalfrezi|madras|balti|bhuna|rogan|pulao|samosa|pakora|bhaji|kofta|kebab|chana)\b/i;
+
+const RESULTS = 8;
+/** Candidates looked up in full before the final sort. Lookups are cached for days. */
+const POOL = 24;
+
+/**
+ * Ranks TheMealDB recipes for an intent.
+ * - A named dish counts most, then each of the user's ingredients the recipe uses.
+ * - Cuisine and category only boost those matches; they add recipes of their own only when
+ *   the user named no dish or ingredient (e.g. "kuch desi banao").
+ * - Ties go to the recipe that needs the fewest extra ingredients.
+ * - Halal recipes come first, so the halal filter does not leave the list half empty.
+ */
+async function findRecipes(intent: Intent): Promise<Recipe[]> {
+  const scores = new Map<string, number>();
+  const matched = new Map<string, number>();
+  const known = new Map<string, Recipe>();
+  const bump = (id: string, by: number) => scores.set(id, (scores.get(id) ?? 0) + by);
+
+  const byName = await Promise.all(intent.dishes.slice(0, 3).map((d) => searchByName(d)));
+  byName.flat().forEach((r) => {
+    if (known.has(r.id)) return;
+    known.set(r.id, r);
+    bump(r.id, 10);
+  });
+
+  const ingredientLists = await Promise.all(
+    intent.ingredients.slice(0, 5).map(async (ing) => {
+      const names = await resolveIngredient(ing, 8);
+      const lists = await Promise.all(names.map((n) => filterIds("i", n)));
+      return new Set(lists.flat());
+    }),
+  );
+  ingredientLists.forEach((ids) =>
+    ids.forEach((id) => {
+      bump(id, 4);
+      matched.set(id, (matched.get(id) ?? 0) + 1);
+    }),
+  );
+
+  const categories = intent.category
+    ? [intent.category]
+    : intent.vegetarian
+      ? ["Vegetarian", "Vegan"]
+      : [];
+  const areas = intent.desi ? [...DESI_AREAS] : intent.area ? [intent.area] : [];
+  const [areaIds, categoryIds] = await Promise.all([
+    Promise.all(areas.map((a) => filterIds("a", a))).then((l) => new Set(l.flat())),
+    Promise.all(categories.map((c) => filterIds("c", c))).then((l) => new Set(l.flat())),
+  ]);
+
+  const narrowing = scores.size > 0;
+  for (const ids of [areaIds, categoryIds]) {
+    ids.forEach((id) => {
+      if (!narrowing) bump(id, 1);
+      else if (scores.has(id)) bump(id, 3);
+    });
+  }
+
+  const pool = [...scores.entries()].sort((a, b) => b[1] - a[1]).slice(0, POOL);
+  const recipes = (
+    await Promise.all(pool.map(async ([id]) => known.get(id) ?? (await getRecipe(id))))
+  )
+    .filter((r): r is Recipe => r !== null)
+    .filter((r) => !intent.vegetarian || !r.ingredients.some((i) => MEAT.test(i.name)));
+
+  // Some desi recipes have no area in TheMealDB ("Bengali Chicken Curry"), so the title counts too.
+  if (intent.desi && narrowing) {
+    recipes.forEach((r) => {
+      if (!areaIds.has(r.id) && DESI_TITLE.test(r.title)) bump(r.id, 3);
+    });
+  }
+
+  // Share of the recipe's ingredients the user already has: higher means less shopping.
+  const coverage = (r: Recipe) => (matched.get(r.id) ?? 0) / Math.max(r.ingredients.length, 1);
+
+  return recipes
+    .sort(
+      (a, b) =>
+        Number(b.halal) - Number(a.halal) ||
+        (scores.get(b.id) ?? 0) - (scores.get(a.id) ?? 0) ||
+        coverage(b) - coverage(a) ||
+        a.ingredients.length - b.ingredients.length,
+    )
+    .slice(0, RESULTS);
+}
+
+function coversDishes(intent: Intent, recipes: Recipe[]) {
+  if (intent.dishes.length === 0) return true;
+  const titles = recipes.map((r) => r.title.toLowerCase()).join(" | ");
+  return intent.dishes.every((dish) =>
+    dish
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((w) => w.length > 3 && !COMMON.has(w))
+      .every((w) => titles.includes(w)),
+  );
+}
+
+function slug(text: string) {
+  return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
+}
+
+function basicReply(intent: Intent, count: number): string {
+  const urdu = intent.language !== "english";
+  if (count === 0)
+    return urdu
+      ? "Maaf kijiye, is ke liye koi recipe nahi mili. Koi aur dish ya ingredients try karein."
+      : "Sorry, I couldn't find a matching recipe. Try another dish or a few ingredients.";
+  return urdu
+    ? `Aap ke liye ${count} recipes mili hain. Kisi bhi card par click karke poori recipe dekhein.`
+    : `I found ${count} recipes for you. Open any card to see the full recipe.`;
+}
+
+export async function askChef(message: string): Promise<ChefResponse> {
+  if (!geminiEnabled()) {
+    const intent = basicIntent(message);
+    const recipes = await findRecipes(intent);
+    return { engine: "basic", reply: basicReply(intent, recipes.length), recipes: recipes.map(toSummary), aiRecipe: null };
+  }
+
+  let intent: Intent;
+  try {
+    intent = await askJson<Intent>(
+      `Extract the cooking request from this message:\n"""${message}"""`,
+      INTENT_SCHEMA,
+      SYSTEM,
+    );
+  } catch (err) {
+    console.error("Gemini intent failed, using basic search:", err);
+    intent = basicIntent(message);
+    const recipes = await findRecipes(intent);
+    return { engine: "basic", reply: basicReply(intent, recipes.length), recipes: recipes.map(toSummary), aiRecipe: null };
+  }
+
+  const recipes = await findRecipes(intent);
+  const needRecipe = recipes.length === 0 || !coversDishes(intent, recipes);
+  const languageNote =
+    intent.language === "roman_urdu"
+      ? "Reply in Roman Urdu (Urdu written in English letters)."
+      : intent.language === "urdu"
+        ? "Reply in Urdu script."
+        : "Reply in English.";
+
+  const context = recipes.length
+    ? `Recipes found in our database: ${recipes.map((r) => `${r.title} (${r.area ?? "?"})`).join("; ")}.`
+    : "No recipes were found in our database.";
+
+  const replyProps = {
+    reply: {
+      type: "string",
+      description: "2-3 friendly sentences for the user. Mention the best matches by name. No markdown.",
+    },
+  };
+
+  try {
+    if (needRecipe) {
+      const out = await askJson<{ reply: string; recipe: Omit<Recipe, "id" | "halal"> }>(
+        `User message: """${message}"""\n${context}\nThe database does not have what they asked for, so also write ` +
+          `one authentic, home-style recipe that answers their request (ingredients in grams/cups/spoons). ${languageNote} ` +
+          `In the reply, say you have written a recipe for them, and mention any database matches as other ideas.`,
+        { type: "object", properties: { ...replyProps, recipe: RECIPE_SCHEMA }, required: ["reply", "recipe"] },
+        SYSTEM,
+      );
+      const r = out.recipe;
+      const aiRecipe: Recipe = {
+        ...r,
+        id: `ai-${slug(r.title)}`,
+        image: null,
+        tags: [],
+        youtube: null,
+        source: null,
+        aiGenerated: true,
+        halal: isHalal(r.category, r.ingredients),
+      };
+      return { engine: "gemini", reply: out.reply, recipes: recipes.map(toSummary), aiRecipe };
+    }
+
+    const out = await askJson<{ reply: string }>(
+      `User message: """${message}"""\n${context}\n${languageNote}`,
+      { type: "object", properties: replyProps, required: ["reply"] },
+      SYSTEM,
+    );
+    return { engine: "gemini", reply: out.reply, recipes: recipes.map(toSummary), aiRecipe: null };
+  } catch (err) {
+    console.error("Gemini reply failed:", err);
+    return { engine: "basic", reply: basicReply(intent, recipes.length), recipes: recipes.map(toSummary), aiRecipe: null };
+  }
+}

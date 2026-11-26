@@ -36,7 +36,7 @@ export function RecipeGrid({
       <div
         className={
           layout === "row"
-            ? "scrollbar-none -mx-4 flex snap-x gap-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 [&>*]:w-64 [&>*]:shrink-0 [&>*]:snap-start"
+            ? "scrollbar-none -mx-4 flex snap-x gap-4 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 *:w-64 *:shrink-0 *:snap-start"
             : "grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
         }
       >

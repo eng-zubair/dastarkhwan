@@ -89,7 +89,7 @@ export default function Home() {
       </section>
 
       <section className="mx-auto mt-20 max-w-6xl px-4 sm:px-6">
-        <div className="flex flex-col items-start gap-4 rounded-[2rem] bg-ink p-8 text-bg sm:flex-row sm:items-center sm:justify-between sm:p-10">
+        <div className="flex flex-col items-start gap-4 rounded-4xl bg-ink p-8 text-bg sm:flex-row sm:items-center sm:justify-between sm:p-10">
           <div>
             <h2 className="font-display text-3xl font-semibold">Cooking with your hands full?</h2>
             <p className="mt-2 max-w-lg text-bg/70">

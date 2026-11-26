@@ -91,11 +91,11 @@ export function RecipeView({ recipe }: { recipe: Recipe }) {
 
       {/* Hero */}
       <header className="mt-5 grid items-center gap-8 lg:grid-cols-2">
-        <div className="relative aspect-[4/3] animate-pop overflow-hidden rounded-[2rem] bg-surface-2 shadow-[0_30px_60px_-35px_rgba(60,30,10,0.6)]">
+        <div className="relative aspect-4/3 animate-pop overflow-hidden rounded-4xl bg-surface-2 shadow-[0_30px_60px_-35px_rgba(60,30,10,0.6)]">
           {recipe.image ? (
             <Image src={recipe.image} alt={recipe.title} fill priority sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" />
           ) : (
-            <div className="grid h-full place-items-center bg-gradient-to-br from-brand-soft via-surface-2 to-leaf-soft">
+            <div className="grid h-full place-items-center bg-linear-to-br from-brand-soft via-surface-2 to-leaf-soft">
               <div className="text-center">
                 <ChefHat className="mx-auto size-16 text-brand" />
                 <p className="mt-3 font-display text-lg text-muted">Written fresh by your AI chef</p>

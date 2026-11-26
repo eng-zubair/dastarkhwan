@@ -74,62 +74,8 @@ export function ChefPanel() {
 
   return (
     <div className="mx-auto w-full max-w-3xl">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          ask(input);
-        }}
-        className="group relative rounded-[28px] border border-line bg-surface p-2 shadow-[0_20px_60px_-30px_rgba(120,60,10,0.45)] transition-shadow focus-within:border-brand/50 focus-within:shadow-[0_20px_60px_-24px_var(--brand)]"
-      >
-        <label htmlFor="chef-input" className="sr-only">
-          Ask the AI chef
-        </label>
-        <div className="flex items-end gap-2">
-          <Sparkles className="mb-3.5 ml-3 size-5 shrink-0 text-brand" aria-hidden />
-          <textarea
-            id="chef-input"
-            ref={inputRef}
-            rows={1}
-            value={input}
-            maxLength={400}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                ask(input);
-              }
-            }}
-            placeholder="Fridge mein kya hai? Ya koi dish ka naam likhein…"
-            className="field-sizing-content max-h-40 min-h-12 flex-1 resize-none bg-transparent py-3 text-base outline-none placeholder:text-muted/80"
-          />
-          <button
-            type="submit"
-            disabled={busy || input.trim().length < 2}
-            aria-label="Ask"
-            className="grid size-11 shrink-0 place-items-center rounded-full bg-brand text-white transition-all hover:bg-brand-strong active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <ArrowUp className="size-5" />
-          </button>
-        </div>
-      </form>
-
-      {turns.length === 0 && (
-        <div className="mt-4 flex flex-wrap justify-center gap-2">
-          {SUGGESTIONS.map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => ask(s)}
-              className="rounded-full border border-line bg-surface/70 px-3.5 py-1.5 text-sm text-muted transition-colors hover:border-brand/50 hover:text-ink"
-            >
-              {s}
-            </button>
-          ))}
-        </div>
-      )}
-
       {(turns.length > 0 || busy) && (
-        <div className="mt-6 space-y-5 text-left" aria-live="polite">
+        <div className="mb-6 space-y-5 text-left" aria-live="polite">
           {turns.map((turn, i) => {
             if (turn.role === "user")
               return (
@@ -159,7 +105,62 @@ export function ChefPanel() {
               </div>
             </div>
           )}
-          <div ref={endRef} />
+        </div>
+      )}
+
+      <div ref={endRef} className="scroll-mb-6">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            ask(input);
+          }}
+          className="group relative rounded-[28px] border border-line bg-surface p-2 shadow-[0_20px_60px_-30px_rgba(120,60,10,0.45)] transition-shadow focus-within:border-brand/50 focus-within:shadow-[0_20px_60px_-24px_var(--brand)]"
+        >
+          <label htmlFor="chef-input" className="sr-only">
+            Ask the AI chef
+          </label>
+          <div className="flex items-end gap-2">
+            <Sparkles className="mb-3.5 ml-3 size-5 shrink-0 text-brand" aria-hidden />
+            <textarea
+              id="chef-input"
+              ref={inputRef}
+              rows={1}
+              value={input}
+              maxLength={400}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  ask(input);
+                }
+              }}
+              placeholder="Fridge mein kya hai? Ya koi dish ka naam likhein…"
+              className="field-sizing-content max-h-40 min-h-12 flex-1 resize-none bg-transparent py-3 text-base outline-none placeholder:text-muted/80"
+            />
+            <button
+              type="submit"
+              disabled={busy || input.trim().length < 2}
+              aria-label="Ask"
+              className="grid size-11 shrink-0 place-items-center rounded-full bg-brand text-white transition-all hover:bg-brand-strong active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ArrowUp className="size-5" />
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {turns.length === 0 && (
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          {SUGGESTIONS.map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => ask(s)}
+              className="rounded-full border border-line bg-surface/70 px-3.5 py-1.5 text-sm text-muted transition-colors hover:border-brand/50 hover:text-ink"
+            >
+              {s}
+            </button>
+          ))}
         </div>
       )}
     </div>
@@ -183,7 +184,7 @@ function ChefTurn({ data }: { data: ChefResponse }) {
         <div className="max-w-[90%] rounded-3xl rounded-tl-md bg-surface px-4 py-3 ring-1 ring-line">
           <p className="leading-relaxed">{data.reply}</p>
           <p className="mt-2 text-[11px] font-medium uppercase tracking-wider text-muted">
-            {data.engine === "gemini" ? "✦ AI Chef · Gemini" : "Smart search"}
+            {data.engine === "gemini" ? "✦ AI Chef" : "Smart search"}
           </p>
         </div>
       </div>
@@ -191,7 +192,7 @@ function ChefTurn({ data }: { data: ChefResponse }) {
       {ai && (
         <Link
           href={`/recipe/ai/${ai.id}`}
-          className="group ml-12 block overflow-hidden rounded-3xl border border-brand/30 bg-gradient-to-br from-brand-soft via-surface to-leaf-soft p-5 transition-all hover:-translate-y-0.5 hover:shadow-lg"
+          className="group ml-12 block overflow-hidden rounded-3xl border border-brand/30 bg-linear-to-br from-brand-soft via-surface to-leaf-soft p-5 transition-all hover:-translate-y-0.5 hover:shadow-lg"
         >
           <span className="inline-flex items-center gap-1.5 rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-brand-strong">
             <Sparkles className="size-3.5" /> Written for you by AI

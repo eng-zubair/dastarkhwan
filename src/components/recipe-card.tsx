@@ -24,7 +24,7 @@ export function RecipeCard({ recipe, index = 0 }: { recipe: RecipeSummary; index
       style={{ animationDelay: `${Math.min(index, 12) * 40}ms` }}
     >
       <Link href={recipeHref(recipe)} className="block focus-visible:outline-none">
-        <div className="relative aspect-[4/3] overflow-hidden bg-surface-2">
+        <div className="relative aspect-4/3 overflow-hidden bg-surface-2">
           {image ? (
             <Image
               src={image}
@@ -34,11 +34,11 @@ export function RecipeCard({ recipe, index = 0 }: { recipe: RecipeSummary; index
               className="object-cover transition-transform duration-500 group-hover:scale-105"
             />
           ) : (
-            <div className="grid h-full place-items-center bg-gradient-to-br from-brand-soft to-leaf-soft">
+            <div className="grid h-full place-items-center bg-linear-to-br from-brand-soft to-leaf-soft">
               <Sparkles className="size-10 text-brand" />
             </div>
           )}
-          <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/45 to-transparent" />
+          <div className="absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-black/45 to-transparent" />
           <div className="absolute bottom-3 left-3 flex flex-wrap gap-1.5">
             {recipe.aiGenerated && (
               <span className="flex items-center gap-1 rounded-full bg-white/90 px-2 py-0.5 text-[11px] font-semibold text-brand-strong backdrop-blur">

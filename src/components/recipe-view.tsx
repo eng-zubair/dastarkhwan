@@ -162,7 +162,7 @@ export function RecipeView({ recipe }: { recipe: Recipe }) {
               type="button"
               onClick={() => setCooking(true)}
               disabled={recipe.steps.length === 0}
-              className="inline-flex items-center gap-2 rounded-full bg-brand px-6 py-3 font-semibold text-white shadow-[0_10px_30px_-10px_var(--brand)] transition-all hover:bg-brand-strong active:scale-95 disabled:opacity-40"
+              className="inline-flex items-center gap-2 rounded-full bg-brand-fill px-6 py-3 font-semibold text-on-brand shadow-[0_10px_30px_-10px_var(--brand)] transition-all hover:bg-brand-strong active:scale-95 disabled:opacity-40"
             >
               <ChefHat className="size-5" /> Start cooking mode
             </button>
@@ -257,7 +257,7 @@ export function RecipeView({ recipe }: { recipe: Recipe }) {
                     >
                       <span
                         className={`grid size-5 shrink-0 place-items-center rounded-md border transition-colors ${
-                          done ? "border-leaf bg-leaf text-white" : "border-line"
+                          done ? "border-leaf bg-leaf-fill text-on-leaf" : "border-line"
                         }`}
                       >
                         {done && <Check className="size-3.5" />}

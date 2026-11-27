@@ -28,9 +28,10 @@ function NavLinks({ pathname }: { pathname: string | null }) {
         }`}
       >
         {icon}
-        <span className="hidden sm:inline">{label}</span>
+        {/* On phones only the icon shows, but screen readers still need the name. */}
+        <span className="sr-only sm:not-sr-only">{label}</span>
         {hydrated && badge ? (
-          <span className="grid min-w-5 place-items-center rounded-full bg-brand px-1 text-[11px] font-bold leading-5 text-white">
+          <span className="grid min-w-5 place-items-center rounded-full bg-brand-fill px-1 text-[11px] font-bold leading-5 text-on-brand">
             {badge}
           </span>
         ) : null}

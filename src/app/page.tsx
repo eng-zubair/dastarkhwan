@@ -97,7 +97,7 @@ export default function Home() {
               step aloud while you cook.
             </p>
           </div>
-          <span className="grid size-14 shrink-0 place-items-center rounded-full bg-brand text-white">
+          <span className="grid size-14 shrink-0 place-items-center rounded-full bg-brand-fill text-on-brand">
             <Mic className="size-6" />
           </span>
         </div>

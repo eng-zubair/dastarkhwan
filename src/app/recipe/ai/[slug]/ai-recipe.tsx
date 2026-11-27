@@ -22,7 +22,7 @@ export function AiRecipe({ slug }: { slug: string }) {
           Recipes the AI chef writes are kept in the browser that asked for them. Ask the chef again and it will
           write a fresh one.
         </p>
-        <Link href="/" className="mt-6 inline-block rounded-full bg-brand px-6 py-3 font-semibold text-white">
+        <Link href="/" className="mt-6 inline-block rounded-full bg-brand-fill px-6 py-3 font-semibold text-on-brand">
           Ask the AI chef
         </Link>
       </div>

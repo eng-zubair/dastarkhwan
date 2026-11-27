@@ -19,7 +19,7 @@ export function SavedList() {
         </span>
         <p className="mt-4 font-display text-2xl">Nothing saved yet</p>
         <p className="mt-1 text-muted">Tap the heart on any recipe to keep it here.</p>
-        <Link href="/search" className="mt-6 inline-block rounded-full bg-brand px-6 py-3 font-semibold text-white">
+        <Link href="/search" className="mt-6 inline-block rounded-full bg-brand-fill px-6 py-3 font-semibold text-on-brand">
           Find something tasty
         </Link>
       </div>

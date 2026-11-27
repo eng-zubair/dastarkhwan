@@ -69,7 +69,7 @@ export function RecipeCard({ recipe, index = 0 }: { recipe: RecipeSummary; index
         aria-label={saved ? `Remove ${recipe.title} from saved` : `Save ${recipe.title}`}
         className={`absolute bottom-4 right-4 grid size-10 place-items-center rounded-full border transition-all active:scale-90 ${
           saved
-            ? "border-brand bg-brand text-white"
+            ? "border-brand bg-brand-fill text-on-brand"
             : "border-line bg-surface text-muted hover:border-brand hover:text-brand"
         }`}
       >

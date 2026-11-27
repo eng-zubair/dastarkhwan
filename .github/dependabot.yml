@@ -1,0 +1,20 @@
+# Weekly pull requests for outdated or vulnerable packages. CI tests every one before you merge.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # Next.js and its ESLint config must move together.
+      next:
+        patterns: ["next", "eslint-config-next", "@next/*"]
+      react:
+        patterns: ["react", "react-dom", "@types/react", "@types/react-dom"]
+      testing:
+        patterns: ["vitest", "@vitest/*", "@testing-library/*", "jsdom", "@playwright/test", "@axe-core/*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

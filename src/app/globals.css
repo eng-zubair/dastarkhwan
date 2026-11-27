@@ -10,9 +10,14 @@
   --muted: #6b625b;
   --line: #e9e0d4;
   --brand: #e5620f;
-  --brand-strong: #c2510a;
+  /* Text and fills below are tuned for WCAG AA contrast (4.5:1); e2e/a11y.spec.ts checks them. */
+  --brand-strong: #b34a08;
+  --brand-fill: #c2510a;
+  --on-brand: #ffffff;
   --brand-soft: #fde8d7;
-  --leaf: #0f7b5f;
+  --leaf: #0c6e55;
+  --leaf-fill: #0c6e55;
+  --on-leaf: #ffffff;
   --leaf-soft: #dcf2ea;
   color-scheme: light;
 }
@@ -26,8 +31,12 @@
   --line: #332d27;
   --brand: #f7883a;
   --brand-strong: #ff9d55;
+  --brand-fill: #f7883a;
+  --on-brand: #1f1a17;
   --brand-soft: #3a2517;
   --leaf: #3fcf9f;
+  --leaf-fill: #3fcf9f;
+  --on-leaf: #12100e;
   --leaf-soft: #15302a;
   color-scheme: dark;
 }
@@ -42,8 +51,12 @@
   --color-brand: var(--brand);
   --color-brand-strong: var(--brand-strong);
   --color-brand-soft: var(--brand-soft);
+  --color-brand-fill: var(--brand-fill);
+  --color-on-brand: var(--on-brand);
   --color-leaf: var(--leaf);
   --color-leaf-soft: var(--leaf-soft);
+  --color-leaf-fill: var(--leaf-fill);
+  --color-on-leaf: var(--on-leaf);
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
   --font-urdu: var(--font-nastaliq), serif;

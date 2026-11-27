@@ -141,7 +141,7 @@ export function ChefPanel() {
               type="submit"
               disabled={busy || input.trim().length < 2}
               aria-label="Ask"
-              className="grid size-11 shrink-0 place-items-center rounded-full bg-brand text-white transition-all hover:bg-brand-strong active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+              className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-fill text-on-brand transition-all hover:bg-brand-strong active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ArrowUp className="size-5" />
             </button>

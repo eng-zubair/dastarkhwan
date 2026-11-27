@@ -78,7 +78,7 @@ export function TimerPill({
   return (
     <div
       className={`flex items-center gap-3 rounded-full border px-4 py-2 shadow-lg backdrop-blur ${
-        done ? "animate-pulse border-brand bg-brand text-white" : "border-line bg-surface/95"
+        done ? "animate-pulse border-brand bg-brand-fill text-on-brand" : "border-line bg-surface/95"
       }`}
       role="timer"
       aria-live={done ? "assertive" : "off"}

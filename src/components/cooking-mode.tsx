@@ -128,7 +128,7 @@ export function CookingMode({ recipe, scale, onClose, onTimer }: Props) {
               }}
               aria-pressed={speaking}
               aria-label={speaking ? "Stop reading aloud" : "Read steps aloud"}
-              className={`grid size-10 place-items-center rounded-full transition-colors ${speaking ? "bg-brand text-white" : "hover:bg-surface-2"}`}
+              className={`grid size-10 place-items-center rounded-full transition-colors ${speaking ? "bg-brand-fill text-on-brand" : "hover:bg-surface-2"}`}
             >
               {speaking ? <Volume2 className="size-5" /> : <VolumeX className="size-5" />}
             </button>
@@ -151,7 +151,7 @@ export function CookingMode({ recipe, scale, onClose, onTimer }: Props) {
       <div className="relative flex min-h-0 flex-1">
         <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-8 sm:px-16">
           <div key={step} className="w-full max-w-3xl animate-rise">
-            <span className="font-display text-7xl font-semibold text-brand/25 sm:text-8xl">{String(step + 1).padStart(2, "0")}</span>
+            <span aria-hidden className="font-display text-7xl font-semibold text-brand sm:text-8xl">{String(step + 1).padStart(2, "0")}</span>
             <p className="mt-2 text-2xl leading-snug font-medium text-balance sm:text-3xl sm:leading-snug">{text}</p>
             {secs && (
               <button
@@ -199,12 +199,12 @@ export function CookingMode({ recipe, scale, onClose, onTimer }: Props) {
           <button
             type="button"
             onClick={() => go(1)}
-            className="inline-flex items-center gap-1 rounded-full bg-brand px-6 py-3 font-semibold text-white active:scale-95"
+            className="inline-flex items-center gap-1 rounded-full bg-brand-fill px-6 py-3 font-semibold text-on-brand active:scale-95"
           >
             Next <ChevronRight className="size-5" />
           </button>
         ) : (
-          <button type="button" onClick={onClose} className="rounded-full bg-leaf px-6 py-3 font-semibold text-white active:scale-95">
+          <button type="button" onClick={onClose} className="rounded-full bg-leaf-fill px-6 py-3 font-semibold text-on-leaf active:scale-95">
             Finish
           </button>
         )}

@@ -357,7 +357,7 @@ export function RecipeView({ recipe }: { recipe: Recipe }) {
       )}
 
       {timer && left !== null && (
-        <div className="fixed bottom-5 left-1/2 z-[60] -translate-x-1/2 animate-pop">
+        <div className="fixed bottom-5 left-1/2 z-60 -translate-x-1/2 animate-pop">
           <TimerPill
             timer={timer}
             left={left}

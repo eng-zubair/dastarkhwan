@@ -26,6 +26,11 @@ describe("contentSecurityPolicy", () => {
     expect(directives(contentSecurityPolicy({ dev: true }))["script-src"]).toContain("'unsafe-eval'");
   });
 
+  it("allows Vercel Analytics' debug script in development only (production serves it from /_vercel)", () => {
+    expect(directives(contentSecurityPolicy({ dev: true }))["script-src"]).toContain("https://va.vercel-scripts.com");
+    expect(prod["script-src"]).not.toContain("https://va.vercel-scripts.com");
+  });
+
   it("allows TheMealDB images and YouTube's privacy-friendly embeds, nothing else", () => {
     expect(prod["img-src"]).toContain("https://www.themealdb.com");
     expect(prod["frame-src"]).toEqual(["https://www.youtube-nocookie.com"]);

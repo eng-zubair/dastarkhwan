@@ -8,7 +8,13 @@
 export function contentSecurityPolicy({ dev }: { dev: boolean }) {
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
-    "script-src": ["'self'", "'unsafe-inline'", ...(dev ? ["'unsafe-eval'"] : [])],
+    // Vercel Analytics loads a debug script from va.vercel-scripts.com in development; in
+    // production it is served from this site's own /_vercel/insights, so 'self' covers it.
+    "script-src": [
+      "'self'",
+      "'unsafe-inline'",
+      ...(dev ? ["'unsafe-eval'", "https://va.vercel-scripts.com"] : []),
+    ],
     "style-src": ["'self'", "'unsafe-inline'"],
     "img-src": ["'self'", "blob:", "data:", "https://www.themealdb.com"],
     "font-src": ["'self'"],

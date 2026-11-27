@@ -18,6 +18,24 @@ test.describe("Home page", () => {
     expect(animation).toEqual({ name: "glow", count: "infinite" });
   });
 
+  test("draws no inner square around the chat box's text field when it is clicked", async ({ page }) => {
+    await page.goto("/");
+    const field = page.getByLabel("Ask the AI chef");
+    await field.click();
+    await expect(field).toBeFocused();
+    expect(await field.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("none");
+  });
+
+  test("still shows a focus ring on recipe cards for keyboard users", async ({ page }) => {
+    await page.goto("/");
+    const card = page.locator("article a").first();
+    await card.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(card).toBeFocused();
+    expect(await card.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe("none");
+  });
+
   test("credits TheMealDB in the footer without naming the AI provider", async ({ page }) => {
     await page.goto("/");
     const footer = page.getByRole("contentinfo");

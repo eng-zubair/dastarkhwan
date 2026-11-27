@@ -115,9 +115,13 @@ body {
   color: var(--ink);
 }
 
-:focus-visible {
-  outline: 2px solid var(--brand);
-  outline-offset: 2px;
+/* In the base layer so an element's own outline-none utility can override it (e.g. text fields
+   whose rounded container already shows focus with focus-within). */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
 }
 
 .scrollbar-none {

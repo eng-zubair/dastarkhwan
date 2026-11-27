@@ -23,7 +23,7 @@ export function RecipeCard({ recipe, index = 0 }: { recipe: RecipeSummary; index
       className="group relative animate-rise overflow-hidden rounded-3xl border border-line bg-surface transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_-20px_rgba(60,30,10,0.35)]"
       style={{ animationDelay: `${Math.min(index, 12) * 40}ms` }}
     >
-      <Link href={recipeHref(recipe)} className="block focus-visible:outline-none">
+      <Link href={recipeHref(recipe)} className="block">
         <div className="relative aspect-4/3 overflow-hidden bg-surface-2">
           {image ? (
             <Image

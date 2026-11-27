@@ -26,14 +26,22 @@ function ai() {
   return client;
 }
 
-/** Asks Gemini for JSON that matches `schema` and parses it. Throws if every model fails. */
-export async function askJson<T>(prompt: string, schema: object, system: string): Promise<T> {
+export type InlineImage = { mimeType: string; data: string };
+
+/**
+ * Asks Gemini for JSON that matches `schema` and parses it. Throws if every model fails.
+ * `images` (base64) are sent along with the prompt, for questions about a picture.
+ */
+export async function askJson<T>(prompt: string, schema: object, system: string, images: InlineImage[] = []): Promise<T> {
+  const contents = images.length
+    ? [{ role: "user", parts: [{ text: prompt }, ...images.map((inlineData) => ({ inlineData }))] }]
+    : prompt;
   let lastError: unknown;
   for (const model of MODELS) {
     try {
       const res = await ai().models.generateContent({
         model,
-        contents: prompt,
+        contents,
         config: {
           systemInstruction: system,
           responseMimeType: "application/json",

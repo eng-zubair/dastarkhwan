@@ -328,7 +328,7 @@ describe("askChef", () => {
         reply: "Here is your roll.",
         recipe: {
           title: "Chicken Paratha Roll",
-          description: "",
+          description: "Spiced chicken in a flaky paratha.",
           area: "Pakistan",
           category: "Chicken",
           totalTime: "40 min",
@@ -338,7 +338,7 @@ describe("askChef", () => {
         },
       });
     const res = await askChef("chicken paratha roll");
-    expect(findDishPhoto).toHaveBeenCalledWith("Chicken Paratha Roll", "Chicken");
+    expect(findDishPhoto).toHaveBeenCalledWith("Chicken Paratha Roll", "Spiced chicken in a flaky paratha.");
     expect(res.aiRecipe).toMatchObject({ image: "https://upload.wikimedia.org/x.jpg", photo });
   });
 

@@ -370,7 +370,7 @@ export async function askChef(message: string): Promise<ChefResponse> {
         SYSTEM,
       );
       const r = out.recipe;
-      const picture = await findDishPhoto(r.title, r.category);
+      const picture = await findDishPhoto(r.title, r.description ?? "");
       const aiRecipe: Recipe = {
         ...r,
         id: `ai-${slug(r.title)}`,

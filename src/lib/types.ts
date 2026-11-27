@@ -26,13 +26,8 @@ export type Recipe = {
   photo?: RecipePhoto;
 };
 
-/**
- * An AI recipe's picture: a similar dish's photo from Wikipedia (credited), or, when none is
- * found, the picture of the recipe's category.
- */
-export type RecipePhoto =
-  | { source: "wikipedia"; article: string; articleUrl: string; fileUrl: string }
-  | { source: "category"; label: string };
+/** An AI recipe's photo: a Wikipedia photo that Gemini confirmed shows the dish, credited. */
+export type RecipePhoto = { source: "wikipedia"; article: string; articleUrl: string; fileUrl: string };
 
 export type RecipeSummary = Pick<
   Recipe,

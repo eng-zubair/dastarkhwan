@@ -1,26 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("./mealdb", () => ({
-  getCategories: vi.fn(async () => [
-    { name: "Chicken", image: "https://www.themealdb.com/images/category/chicken.png", description: "" },
-  ]),
+vi.mock("./gemini", () => ({
+  geminiEnabled: vi.fn(() => true),
+  askJson: vi.fn(),
 }));
 
-import { findDishPhoto, pickPage, type WikiPage } from "./dish-image";
-import { getCategories } from "./mealdb";
+import { candidatePages, findDishPhoto, type WikiPage } from "./dish-image";
+import { askJson, geminiEnabled } from "./gemini";
 
-const page = (index: number, title: string, description: string, file: string | null = `${title}.jpg`): WikiPage => ({
+const thumbUrl = (file: string) => `https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/${file}/1280px-${file}`;
+
+const page = (index: number, title: string, description: string, file: string | null = `${title.replace(/ /g, "_")}.jpg`): WikiPage => ({
   index,
   title,
   description,
-  ...(file
-    ? {
-        pageimage: file,
-        thumbnail: {
-          source: `https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/${file}/1280px-${file}?utm_source=en.wikipedia.org`,
-        },
-      }
-    : {}),
+  ...(file ? { pageimage: file, thumbnail: { source: `${thumbUrl(file)}?utm_source=en.wikipedia.org` } } : {}),
 });
 
 // Real search results from en.wikipedia.org, trimmed.
@@ -30,10 +24,15 @@ const PARATHA_ROLL = [
   page(3, "Paratha", "Flatbread from South Asia"),
   page(4, "Butter chicken", "Indian curry dish"),
 ];
+const TIKKA_PIZZA = [
+  page(1, "Chicken tikka", "Boneless chicken pieces cooked in a tandoor"),
+  page(2, "Chicken tikka masala", "Indo-British dish"),
+  page(3, "Paneer tikka", "Indian cuisine"),
+  page(4, "Calzone", "Baked Italian folded pizza"),
+];
 const CHICKEN_HANDI = [
   page(1, "Handi", "Cooking vessel from the Indian subcontinent"),
   page(2, "Curry", "Spiced Asian-inspired sauces and dishes"),
-  page(3, "Chicken Lahori", "Pakistani curry dish", null),
 ];
 const ZINGER = [
   page(1, "KFC", "American fast food restaurant chain"),
@@ -46,39 +45,50 @@ const MASALA_FRIES = [
   page(3, "French fries", "Deep-fried strips of potato"),
 ];
 
-describe("pickPage", () => {
-  it("picks a food article that shares the dish's main word, skipping ones without a picture", () => {
-    expect(pickPage("Chicken Paratha Roll", PARATHA_ROLL)?.title).toBe("Kathi roll");
-  });
+const titles = (pages: WikiPage[]) => pages.map((p) => p.title);
 
-  it("prefers the dish's last word (fries) over a shared first word (masala)", () => {
-    expect(pickPage("Masala Fries", MASALA_FRIES)?.title).toBe("French fries");
-  });
-
-  it("matches the full name when Wikipedia has the dish", () => {
-    const pages = [page(1, "Karahi", "Cooking vessel"), page(2, "Chicken karahi", "Pakistani dish")];
-    expect(pickPage("Chicken Karahi", pages)?.title).toBe("Chicken karahi");
+describe("candidatePages", () => {
+  it("keeps food articles with a picture that share a distinctive word, best match first", () => {
+    expect(titles(candidatePages("Chicken Paratha Roll", PARATHA_ROLL))).toEqual(["Kathi roll", "Paratha"]);
+    expect(titles(candidatePages("Masala Fries", MASALA_FRIES))[0]).toBe("French fries");
   });
 
   it("rejects cookware, restaurants and people even when the name matches", () => {
-    expect(pickPage("Chicken Handi", CHICKEN_HANDI)).toBeNull();
-    expect(pickPage("Zinger Burger", ZINGER)).toBeNull();
+    expect(candidatePages("Chicken Handi", CHICKEN_HANDI)).toEqual([]);
+    expect(candidatePages("Zinger Burger", ZINGER)).toEqual([]);
   });
 
   it("does not match on 'chicken' alone", () => {
-    expect(pickPage("Chicken Something", [page(1, "Fried chicken", "Dish of fried chicken")])).toBeNull();
+    expect(candidatePages("Chicken Something", [page(1, "Fried chicken", "Dish of fried chicken")])).toEqual([]);
   });
 });
 
-describe("findDishPhoto", () => {
-  beforeEach(() => vi.spyOn(console, "warn").mockImplementation(() => {}));
+/** Serves Wikipedia's search and the photo bytes. */
+function serve(pages: WikiPage[], photo: Response | null = null) {
+  const fetchMock = vi.fn(async (input: string | URL) => {
+    const url = String(input);
+    if (url.startsWith("https://en.wikipedia.org/w/api.php")) return Response.json({ query: { pages } });
+    return photo ?? new Response(new Uint8Array([1, 2, 3]), { headers: { "Content-Type": "image/jpeg" } });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
 
-  it("returns the Wikipedia picture without tracking parameters, with credit links", async () => {
-    const fetchMock = vi.fn(async () => Response.json({ query: { pages: PARATHA_ROLL } }));
-    vi.stubGlobal("fetch", fetchMock);
-    const found = await findDishPhoto("Chicken Paratha Roll", "Chicken");
+const verdict = (matches: boolean) => ({ matches, reason: "" });
+
+describe("findDishPhoto", () => {
+  beforeEach(() => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.mocked(geminiEnabled).mockReturnValue(true);
+    vi.mocked(askJson).mockReset();
+  });
+
+  it("uses a photo only after Gemini has looked at it and confirmed the dish", async () => {
+    serve(PARATHA_ROLL);
+    vi.mocked(askJson).mockResolvedValueOnce(verdict(true));
+    const found = await findDishPhoto("Chicken Paratha Roll", "Spiced chicken in a flaky paratha.");
     expect(found).toEqual({
-      image: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Kathi roll.jpg/1280px-Kathi roll.jpg",
+      image: thumbUrl("Kathi_roll.jpg"),
       photo: {
         source: "wikipedia",
         article: "Kathi roll",
@@ -86,27 +96,51 @@ describe("findDishPhoto", () => {
         fileUrl: "https://en.wikipedia.org/wiki/File:Kathi_roll.jpg",
       },
     });
-    const url = new URL(String((fetchMock.mock.calls[0] as unknown[])[0]));
-    expect(url.hostname).toBe("en.wikipedia.org");
-    expect(url.searchParams.get("gsrsearch")).toBe("Chicken Paratha Roll");
+    const [prompt, , , images] = vi.mocked(askJson).mock.calls[0];
+    expect(prompt).toContain("Chicken Paratha Roll");
+    expect(images).toEqual([{ mimeType: "image/jpeg", data: Buffer.from([1, 2, 3]).toString("base64") }]);
   });
 
-  it("falls back to the category's picture when Wikipedia has nothing suitable", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ query: { pages: CHICKEN_HANDI } })));
-    expect(await findDishPhoto("Chicken Handi", "Chicken")).toEqual({
-      image: "https://www.themealdb.com/images/category/chicken.png",
-      photo: { source: "category", label: "Chicken" },
-    });
+  it("shows no photo for Chicken Tikka Pizza when the only photos are of plain tikka", async () => {
+    serve(TIKKA_PIZZA);
+    vi.mocked(askJson).mockResolvedValue(verdict(false));
+    expect(await findDishPhoto("Chicken Tikka Pizza", "Chicken tikka on a pizza base.")).toBeNull();
+    // It tells Gemini that a related dish is not a match.
+    expect(vi.mocked(askJson).mock.calls[0][0]).toMatch(/only shows part of it|related dish/i);
   });
 
-  it("falls back to the category's picture when Wikipedia is down", async () => {
+  it("tries the next photo when Gemini rejects the first", async () => {
+    serve(PARATHA_ROLL);
+    vi.mocked(askJson).mockResolvedValueOnce(verdict(false)).mockResolvedValueOnce(verdict(true));
+    expect((await findDishPhoto("Chicken Paratha Roll", ""))?.photo).toMatchObject({ article: "Paratha" });
+  });
+
+  it("checks at most two photos, to spare the Gemini quota", async () => {
+    serve(TIKKA_PIZZA);
+    vi.mocked(askJson).mockResolvedValue(verdict(false));
+    await findDishPhoto("Chicken Tikka Pizza", "");
+    expect(askJson).toHaveBeenCalledTimes(2);
+  });
+
+  it("skips photos Gemini cannot read (such as SVG drawings)", async () => {
+    serve(PARATHA_ROLL, new Response("<svg/>", { headers: { "Content-Type": "image/svg+xml" } }));
+    expect(await findDishPhoto("Chicken Paratha Roll", "")).toBeNull();
+    expect(askJson).not.toHaveBeenCalled();
+  });
+
+  it("shows no photo without Gemini, since nothing could check it", async () => {
+    vi.mocked(geminiEnabled).mockReturnValue(false);
+    const fetchMock = serve(PARATHA_ROLL);
+    expect(await findDishPhoto("Chicken Paratha Roll", "")).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("shows no photo when Wikipedia or Gemini fails, and the recipe still works", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("busy", { status: 503 })));
-    expect((await findDishPhoto("Chicken Handi", "Chicken"))?.photo).toEqual({ source: "category", label: "Chicken" });
-  });
+    expect(await findDishPhoto("Chicken Paratha Roll", "")).toBeNull();
 
-  it("returns null when there is no picture at all, so the recipe still works", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new Error("offline"))));
-    vi.mocked(getCategories).mockRejectedValueOnce(new Error("offline"));
-    expect(await findDishPhoto("Chicken Handi", "Chicken")).toBeNull();
+    serve(PARATHA_ROLL);
+    vi.mocked(askJson).mockRejectedValue(new Error("429"));
+    expect(await findDishPhoto("Chicken Paratha Roll", "")).toBeNull();
   });
 });

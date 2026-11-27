@@ -107,6 +107,20 @@ test.describe("AI chef", () => {
     );
   });
 
+  test("gives an AI recipe without a checked photo a designed cover, not an empty box", async ({ page }) => {
+    await mockChef(page);
+    await page.goto("/");
+    await page.getByLabel("Ask the AI chef").fill("karahi");
+    await page.keyboard.press("Enter");
+    await page.getByRole("link", { name: /Written for you by AI/ }).click();
+
+    const cover = page.getByTestId("recipe-cover");
+    await expect(cover).toBeVisible();
+    await expect(cover).toContainText(AI_KARAHI.title);
+    await expect(cover).toContainText(`${AI_KARAHI.area} · ${AI_KARAHI.category}`);
+    await expect(page.getByRole("img", { name: AI_KARAHI.title })).toHaveCount(0);
+  });
+
   test("explains that AI recipes stay on the device that asked for them", async ({ page }) => {
     await page.goto("/recipe/ai/ai-something-else");
     await expect(page.getByRole("heading", { name: "This AI recipe isn't on this device" })).toBeVisible();

@@ -35,6 +35,32 @@ function youtubeId(url: string | null) {
   return url.match(/(?:v=|youtu\.be\/|embed\/)([\w-]{11})/)?.[1] ?? null;
 }
 
+/**
+ * A designed cover for a recipe with no photo, like a cookbook's title page. Hidden from screen
+ * readers, since the page heading next to it says the same.
+ */
+function RecipeCover({ recipe }: { recipe: Recipe }) {
+  const meta = [recipe.area, recipe.category].filter(Boolean).join(" · ");
+  return (
+    <div
+      data-testid="recipe-cover"
+      aria-hidden
+      className="relative flex h-full flex-col justify-between overflow-hidden bg-linear-to-br from-brand-soft via-surface-2 to-leaf-soft p-8 sm:p-10"
+    >
+      <ChefHat className="absolute -bottom-10 -right-10 size-72 -rotate-12 text-brand opacity-10" strokeWidth={1.25} />
+      <div className="absolute inset-4 rounded-3xl border border-brand/20" />
+      <span className="relative inline-flex w-fit items-center gap-1.5 rounded-full bg-surface/70 px-3 py-1 text-xs font-semibold text-brand-strong backdrop-blur">
+        <Sparkles className="size-3.5" /> Written fresh by your AI chef
+      </span>
+      <div className="relative">
+        {meta && <p className="text-sm font-semibold uppercase tracking-[0.2em] text-brand-strong">{meta}</p>}
+        <p className="mt-2 font-display text-4xl font-semibold leading-tight text-balance sm:text-5xl">{recipe.title}</p>
+        {recipe.totalTime && <p className="mt-3 text-muted">Ready in {recipe.totalTime}</p>}
+      </div>
+    </div>
+  );
+}
+
 export function RecipeView({ recipe }: { recipe: Recipe }) {
   const saved = savedStore.use().some((r) => r.id === recipe.id);
   const [factor, setFactor] = useState(1);
@@ -47,6 +73,8 @@ export function RecipeView({ recipe }: { recipe: Recipe }) {
 
   const scale = recipe.servings ? servings / recipe.servings : factor;
   const video = youtubeId(recipe.youtube);
+  // An AI recipe shows a photo only if Gemini confirmed it shows the dish (see lib/dish-image.ts).
+  const image = recipe.aiGenerated && recipe.photo?.source !== "wikipedia" ? null : recipe.image;
 
   const toggleCheck = (i: number) =>
     setChecked((prev) => {
@@ -92,33 +120,17 @@ export function RecipeView({ recipe }: { recipe: Recipe }) {
       {/* Hero */}
       <header className="mt-5 grid items-center gap-8 lg:grid-cols-2">
         <div className="relative aspect-4/3 animate-pop overflow-hidden rounded-4xl bg-surface-2 shadow-[0_30px_60px_-35px_rgba(60,30,10,0.6)]">
-          {recipe.image && recipe.photo?.source === "category" ? (
-            // A category picture is a cut-out on a transparent background: show it whole.
-            <div className="relative h-full bg-linear-to-br from-brand-soft via-surface-2 to-leaf-soft">
-              <Image src={recipe.image} alt={recipe.title} fill priority sizes="(min-width: 1024px) 50vw, 100vw" className="object-contain p-12" />
-            </div>
-          ) : recipe.image ? (
-            <Image src={recipe.image} alt={recipe.title} fill priority sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" />
+          {image ? (
+            <Image src={image} alt={recipe.title} fill priority sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" />
           ) : (
-            <div className="grid h-full place-items-center bg-linear-to-br from-brand-soft via-surface-2 to-leaf-soft">
-              <div className="text-center">
-                <ChefHat className="mx-auto size-16 text-brand" />
-                <p className="mt-3 font-display text-lg text-muted">Written fresh by your AI chef</p>
-              </div>
-            </div>
+            <RecipeCover recipe={recipe} />
           )}
-          {recipe.image && recipe.photo && (
+          {image && recipe.photo && (
             <p className="absolute bottom-3 right-3 rounded-full bg-black/55 px-3 py-1 text-xs text-white backdrop-blur">
-              {recipe.photo.source === "wikipedia" ? (
-                <>
-                  Similar dish · Photo:{" "}
-                  <a href={recipe.photo.fileUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
-                    Wikipedia
-                  </a>
-                </>
-              ) : (
-                `Illustrative picture · ${recipe.photo.label}`
-              )}
+              Photo:{" "}
+              <a href={recipe.photo.fileUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+                Wikipedia
+              </a>
             </p>
           )}
         </div>

@@ -60,6 +60,6 @@ jobs:
       # Fails on high or critical vulnerabilities in packages the app ships.
       - run: npm run audit
       # Fails if an API key or other secret was ever committed.
-      - uses: gitleaks/gitleaks-action@v2
+      - uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

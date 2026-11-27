@@ -22,7 +22,17 @@ export type Recipe = {
   description?: string;
   totalTime?: string;
   servings?: number;
+  /** Where an AI recipe's picture came from, so the page can credit it. */
+  photo?: RecipePhoto;
 };
+
+/**
+ * An AI recipe's picture: a similar dish's photo from Wikipedia (credited), or, when none is
+ * found, the picture of the recipe's category.
+ */
+export type RecipePhoto =
+  | { source: "wikipedia"; article: string; articleUrl: string; fileUrl: string }
+  | { source: "category"; label: string };
 
 export type RecipeSummary = Pick<
   Recipe,

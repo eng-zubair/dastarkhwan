@@ -65,7 +65,8 @@ test.describe("AI chef", () => {
 
     await expect(page).toHaveURL(`/recipe/ai/${AI_KARAHI.id}`);
     await expect(page.getByRole("heading", { level: 1, name: AI_KARAHI.title })).toBeVisible();
-    await expect(page.getByText(/written by AI because our recipe database/)).toBeVisible();
+    await expect(page.getByText(/This recipe was written by AI\. Quantities and timings/)).toBeVisible();
+    await expect(page.getByText(/recipe database/)).toHaveCount(0);
 
     await page.getByRole("button", { name: "Start cooking mode" }).click();
     const dialog = page.getByRole("dialog", { name: `Cooking mode: ${AI_KARAHI.title}` });
@@ -77,6 +78,33 @@ test.describe("AI chef", () => {
     await expect(dialog.getByText(/Last step/)).toBeVisible();
     await dialog.getByRole("button", { name: "Finish" }).click();
     await expect(dialog).toHaveCount(0);
+  });
+
+  test("shows a picture of a similar dish on the AI recipe, credited to Wikipedia", async ({ page }) => {
+    await mockChef(page, {
+      ...CHEF_REPLY,
+      aiRecipe: {
+        ...AI_KARAHI,
+        image: "https://www.themealdb.com/images/category/chicken.png",
+        photo: {
+          source: "wikipedia",
+          article: "Chicken karahi",
+          articleUrl: "https://en.wikipedia.org/wiki/Chicken_karahi",
+          fileUrl: "https://en.wikipedia.org/wiki/File:Punjabi_Chicken_Karahi.JPG",
+        },
+      },
+    });
+    await page.goto("/");
+    await page.getByLabel("Ask the AI chef").fill("karahi");
+    await page.keyboard.press("Enter");
+    await page.getByRole("link", { name: /Written for you by AI/ }).click();
+
+    await expect(page.getByRole("img", { name: AI_KARAHI.title })).toBeVisible();
+    await expect(page.getByText("Written fresh by your AI chef")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Wikipedia" })).toHaveAttribute(
+      "href",
+      "https://en.wikipedia.org/wiki/File:Punjabi_Chicken_Karahi.JPG",
+    );
   });
 
   test("explains that AI recipes stay on the device that asked for them", async ({ page }) => {

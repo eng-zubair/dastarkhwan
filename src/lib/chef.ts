@@ -1,5 +1,6 @@
 import "server-only";
 import { cacheLife } from "next/cache";
+import { findDishPhoto } from "./dish-image";
 import { askJson, geminiEnabled } from "./gemini";
 import { isHalal } from "./halal";
 import {
@@ -255,6 +256,19 @@ function coversDishes(intent: Intent, recipes: Recipe[]) {
   );
 }
 
+/**
+ * When the user named a dish the database lacks, the ingredient matches ("Nutty Chicken Curry"
+ * for "chicken paratha roll") are not what they asked for. Keep only recipes whose title shares
+ * a distinctive word with a named dish ("Aloo Paratha"); "chicken" alone does not count.
+ */
+function relatedToDishes(intent: Intent, recipes: Recipe[]) {
+  const wanted = new Set(
+    intent.dishes.flatMap((d) => d.toLowerCase().match(/[a-z]+/g) ?? []).filter((w) => w.length > 2 && !COMMON.has(w)),
+  );
+  if (wanted.size === 0) return recipes;
+  return recipes.filter((r) => (r.title.toLowerCase().match(/[a-z]+/g) ?? []).some((w) => wanted.has(w)));
+}
+
 function slug(text: string) {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60);
 }
@@ -325,8 +339,9 @@ export async function askChef(message: string): Promise<ChefResponse> {
     return { engine: "basic", reply: basicReply(intent, recipes.length), recipes: recipes.map(toSummary), aiRecipe: null };
   }
 
-  const recipes = await findRecipes(intent);
-  const needRecipe = recipes.length === 0 || !coversDishes(intent, recipes);
+  const found = await findRecipes(intent);
+  const needRecipe = found.length === 0 || !coversDishes(intent, found);
+  const recipes = needRecipe ? relatedToDishes(intent, found) : found;
   const languageNote =
     intent.language === "roman_urdu"
       ? "Reply in Roman Urdu (Urdu written in English letters)."
@@ -355,10 +370,12 @@ export async function askChef(message: string): Promise<ChefResponse> {
         SYSTEM,
       );
       const r = out.recipe;
+      const picture = await findDishPhoto(r.title, r.category);
       const aiRecipe: Recipe = {
         ...r,
         id: `ai-${slug(r.title)}`,
-        image: null,
+        image: picture?.image ?? null,
+        ...(picture && { photo: picture.photo }),
         tags: [],
         youtube: null,
         source: null,

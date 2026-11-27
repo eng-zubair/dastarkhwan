@@ -92,7 +92,12 @@ export function RecipeView({ recipe }: { recipe: Recipe }) {
       {/* Hero */}
       <header className="mt-5 grid items-center gap-8 lg:grid-cols-2">
         <div className="relative aspect-4/3 animate-pop overflow-hidden rounded-4xl bg-surface-2 shadow-[0_30px_60px_-35px_rgba(60,30,10,0.6)]">
-          {recipe.image ? (
+          {recipe.image && recipe.photo?.source === "category" ? (
+            // A category picture is a cut-out on a transparent background: show it whole.
+            <div className="relative h-full bg-linear-to-br from-brand-soft via-surface-2 to-leaf-soft">
+              <Image src={recipe.image} alt={recipe.title} fill priority sizes="(min-width: 1024px) 50vw, 100vw" className="object-contain p-12" />
+            </div>
+          ) : recipe.image ? (
             <Image src={recipe.image} alt={recipe.title} fill priority sizes="(min-width: 1024px) 50vw, 100vw" className="object-cover" />
           ) : (
             <div className="grid h-full place-items-center bg-linear-to-br from-brand-soft via-surface-2 to-leaf-soft">
@@ -101,6 +106,20 @@ export function RecipeView({ recipe }: { recipe: Recipe }) {
                 <p className="mt-3 font-display text-lg text-muted">Written fresh by your AI chef</p>
               </div>
             </div>
+          )}
+          {recipe.image && recipe.photo && (
+            <p className="absolute bottom-3 right-3 rounded-full bg-black/55 px-3 py-1 text-xs text-white backdrop-blur">
+              {recipe.photo.source === "wikipedia" ? (
+                <>
+                  Similar dish · Photo:{" "}
+                  <a href={recipe.photo.fileUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+                    Wikipedia
+                  </a>
+                </>
+              ) : (
+                `Illustrative picture · ${recipe.photo.label}`
+              )}
+            </p>
           )}
         </div>
 
@@ -190,8 +209,8 @@ export function RecipeView({ recipe }: { recipe: Recipe }) {
       {recipe.aiGenerated && (
         <p className="mt-8 flex gap-3 rounded-2xl border border-brand/25 bg-brand-soft/50 p-4 text-sm">
           <TriangleAlert className="size-5 shrink-0 text-brand-strong" />
-          This recipe was written by AI because our recipe database didn&apos;t have it. Quantities and timings are a
-          good starting point, so taste and adjust as you cook.
+          This recipe was written by AI. Quantities and timings are a good starting point, so taste and adjust as
+          you cook.
         </p>
       )}
 

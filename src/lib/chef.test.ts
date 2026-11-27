@@ -23,7 +23,12 @@ vi.mock("./gemini", () => ({
   askJson: vi.fn(),
 }));
 
+vi.mock("./dish-image", () => ({
+  findDishPhoto: vi.fn(async () => null),
+}));
+
 import { askChef, basicIntent, findRecipes, hasThinMethod, writeMethod, type Intent } from "./chef";
+import { findDishPhoto } from "./dish-image";
 import { askJson, geminiEnabled } from "./gemini";
 
 function addRecipe(
@@ -274,7 +279,67 @@ describe("askChef", () => {
     const res = await askChef("Chicken karahi kaise banayein?");
     expect(res.engine).toBe("gemini");
     expect(res.aiRecipe).toMatchObject({ id: "ai-chicken-karahi", aiGenerated: true, halal: true, image: null });
-    expect(titles(res.recipes)).toEqual(["Chicken Handi"]);
+    // Chicken Handi only shares "chicken" with the dish asked for, so it is not offered as related.
+    expect(res.recipes).toEqual([]);
+    expect(vi.mocked(askJson).mock.calls[1][0]).toContain("No recipes were found in our database.");
+  });
+
+  it("after writing a named dish, only offers database recipes that share its name", async () => {
+    vi.mocked(geminiEnabled).mockReturnValue(true);
+    addRecipe("1", "Nutty Chicken Curry", { ingredients: ["chicken"] });
+    addRecipe("2", "Tandoori chicken", { ingredients: ["chicken"] });
+    addRecipe("3", "Aloo Paratha", { category: "Breakfast", ingredients: ["potato"] });
+    vi.mocked(askJson)
+      .mockResolvedValueOnce(
+        intent({ language: "roman_urdu", dishes: ["Chicken Paratha Roll", "Paratha"], ingredients: ["chicken"] }),
+      )
+      .mockResolvedValueOnce({
+        reply: "Maine aap ke liye roll likha hai.",
+        recipe: {
+          title: "Chicken Paratha Roll",
+          description: "Spiced chicken in a flaky paratha.",
+          area: "Pakistan",
+          category: "Chicken",
+          totalTime: "40 min",
+          servings: 4,
+          ingredients: [{ name: "Chicken", measure: "500 g" }],
+          steps: ["Cook the chicken for 15 minutes."],
+        },
+      });
+    const res = await askChef("Chicken paratha roll kese banaoon?");
+    expect(titles(res.recipes)).toEqual(["Aloo Paratha"]);
+    const prompt = vi.mocked(askJson).mock.calls[1][0];
+    expect(prompt).toContain("Aloo Paratha");
+    expect(prompt).not.toContain("Tandoori");
+  });
+
+  it("gives the AI recipe a picture of the dish when one can be found", async () => {
+    vi.mocked(geminiEnabled).mockReturnValue(true);
+    const photo = {
+      source: "wikipedia" as const,
+      article: "Kathi roll",
+      articleUrl: "https://en.wikipedia.org/wiki/Kathi_roll",
+      fileUrl: "https://en.wikipedia.org/wiki/File:Kolkata_Rolls.jpg",
+    };
+    vi.mocked(findDishPhoto).mockResolvedValueOnce({ image: "https://upload.wikimedia.org/x.jpg", photo });
+    vi.mocked(askJson)
+      .mockResolvedValueOnce(intent({ dishes: ["Chicken Paratha Roll"] }))
+      .mockResolvedValueOnce({
+        reply: "Here is your roll.",
+        recipe: {
+          title: "Chicken Paratha Roll",
+          description: "",
+          area: "Pakistan",
+          category: "Chicken",
+          totalTime: "40 min",
+          servings: 4,
+          ingredients: [{ name: "Chicken", measure: "500 g" }],
+          steps: ["Cook the chicken for 15 minutes."],
+        },
+      });
+    const res = await askChef("chicken paratha roll");
+    expect(findDishPhoto).toHaveBeenCalledWith("Chicken Paratha Roll", "Chicken");
+    expect(res.aiRecipe).toMatchObject({ image: "https://upload.wikimedia.org/x.jpg", photo });
   });
 
   it("only asks for a reply when the database already has the dish", async () => {

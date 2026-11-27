@@ -11,7 +11,8 @@ export function recipeHref(r: Pick<RecipeSummary, "id" | "aiGenerated">) {
 }
 
 function thumb(url: string | null) {
-  return url && url.includes("themealdb.com") ? `${url}/medium` : url;
+  // Only meal photos have /medium variants; category pictures (used by AI recipes) do not.
+  return url && url.includes("themealdb.com/images/media/meals/") ? `${url}/medium` : url;
 }
 
 export function RecipeCard({ recipe, index = 0 }: { recipe: RecipeSummary; index?: number }) {

@@ -6,7 +6,12 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   partialPrefetching: true,
   images: {
-    remotePatterns: [new URL("https://www.themealdb.com/images/**")],
+    remotePatterns: [
+      new URL("https://www.themealdb.com/images/**"),
+      // Photos of similar dishes for AI-written recipes (src/lib/dish-image.ts).
+      new URL("https://upload.wikimedia.org/wikipedia/**"),
+      new URL("https://thumb.wikimedia.org/wikipedia/**"),
+    ],
   },
   async headers() {
     return [

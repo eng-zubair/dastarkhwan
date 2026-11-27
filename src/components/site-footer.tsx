@@ -11,7 +11,7 @@ export function SiteFooter() {
           <a href="https://www.themealdb.com" className="underline-offset-4 hover:underline">
             TheMealDB
           </a>
-          , AI by Google Gemini.
+          .
         </p>
       </div>
     </footer>

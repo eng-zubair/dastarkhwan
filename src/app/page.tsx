@@ -13,7 +13,7 @@ export default function Home() {
       <section className="hero-glow relative overflow-hidden">
         <div className="mx-auto max-w-6xl px-4 pb-16 pt-14 text-center sm:px-6 sm:pt-20">
           <p className="inline-flex animate-rise items-center gap-2 rounded-full border border-line bg-surface/70 px-3 py-1 text-xs font-semibold text-muted backdrop-blur">
-            <span className="size-1.5 rounded-full bg-leaf" /> AI chef · English, Urdu &amp; Roman Urdu
+            <span data-testid="live-dot" aria-hidden className="size-1.5 animate-glow rounded-full bg-leaf" /> AI chef · English, Urdu &amp; Roman Urdu
           </p>
           <h1
             className="mx-auto mt-6 max-w-3xl animate-rise font-display text-5xl font-semibold leading-[1.02] tracking-tight text-balance sm:text-7xl"
@@ -21,6 +21,12 @@ export default function Home() {
           >
             Aaj kya <span className="italic text-brand">pakayein?</span>
           </h1>
+          <p
+            className="mt-3 animate-rise font-display text-xl italic text-muted sm:text-2xl"
+            style={{ animationDelay: "90ms" }}
+          >
+            What should we cook today?
+          </p>
           <p
             className="mx-auto mt-5 max-w-xl animate-rise text-lg text-muted text-pretty"
             style={{ animationDelay: "120ms" }}

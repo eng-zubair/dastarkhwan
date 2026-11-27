@@ -51,7 +51,9 @@ export function formatQuantity(n: number): string {
  * "½ tsp", "2-3 cloves" or "400g". Text with no leading number is returned unchanged.
  */
 export function scaleMeasure(measure: string, factor: number): string {
-  if (factor === 1 || !measure) return measure;
+  if (!measure) return measure;
+  // At 1x keep the text as written, except decimals like "0.5", which read better as "½".
+  if (factor === 1 && !/^\s*\d*\.\d+/.test(measure)) return measure;
   const m = measure
     .trim()
     .match(/^(\d+\s+\d+\/\d+|\d+[¼½¾⅓⅔⅛⅜⅝⅞]|\d+\/\d+|\d*\.?\d+|[¼½¾⅓⅔⅛⅜⅝⅞])(\s*-\s*(\d*\.?\d+))?(.*)$/);

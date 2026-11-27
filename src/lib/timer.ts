@@ -20,12 +20,13 @@ export function formatClock(total: number) {
   return h ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
+/** "1 min 30 sec", "45 min", "1 h 20 min". Seconds are dropped once a timer runs an hour or more. */
 export function formatDuration(total: number) {
-  if (total >= 3600) {
-    const h = Math.floor(total / 3600);
-    const m = Math.round((total % 3600) / 60);
-    return m ? `${h} h ${m} min` : `${h} h`;
-  }
-  if (total >= 60) return `${Math.round(total / 60)} min`;
-  return `${total} sec`;
+  const s = Math.max(0, Math.round(total));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  if (h) return m ? `${h} h ${m} min` : `${h} h`;
+  if (m) return sec ? `${m} min ${sec} sec` : `${m} min`;
+  return `${sec} sec`;
 }

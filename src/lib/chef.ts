@@ -19,7 +19,7 @@ const CATEGORIES = [
 
 type Language = "english" | "urdu" | "roman_urdu";
 
-type Intent = {
+export type Intent = {
   language: Language;
   dishes: string[];
   ingredients: string[];
@@ -107,7 +107,7 @@ const DISH_WORDS = new Set([
   "soup", "salad", "pie", "cake", "omelette", "pancakes", "risotto", "stew",
 ]);
 
-function basicIntent(message: string): Intent {
+export function basicIntent(message: string): Intent {
   const words = message.toLowerCase().match(/[a-z]+/g) ?? [];
   const ingredients = new Set<string>();
   for (const w of words) {
@@ -131,6 +131,12 @@ function basicIntent(message: string): Intent {
 const DESI_TITLE =
   /\b(bengali|indian|pakistani|punjabi|kashmiri|afghan|tandoori|tikka|masala|biryani|korma|karahi|handi|nihari|haleem|dal|daal|dhal|keema|saag|aloo|paneer|vindaloo|jalfrezi|madras|balti|bhuna|rogan|pulao|samosa|pakora|bhaji|kofta|kebab|chana)\b/i;
 
+/**
+ * TheMealDB categories that are not a main dish. "Miscellaneous" holds jams, drinks and sauces
+ * (e.g. Muraba-E-Kadu, a pumpkin jam), so it is ranked with the sides.
+ */
+const NOT_MAIN = ["Dessert", "Side", "Starter", "Breakfast", "Miscellaneous"];
+
 const RESULTS = 8;
 /** Candidates looked up in full before the final sort. Lookups are cached for days. */
 const POOL = 24;
@@ -140,10 +146,11 @@ const POOL = 24;
  * - A named dish counts most, then each of the user's ingredients the recipe uses.
  * - Cuisine and category only boost those matches; they add recipes of their own only when
  *   the user named no dish or ingredient (e.g. "kuch desi banao").
- * - Ties go to the recipe that needs the fewest extra ingredients.
+ * - Ties go to main dishes over desserts and sides (unless a course was asked for), then to
+ *   the recipe that needs the fewest extra ingredients.
  * - Halal recipes come first, so the halal filter does not leave the list half empty.
  */
-async function findRecipes(intent: Intent): Promise<Recipe[]> {
+export async function findRecipes(intent: Intent): Promise<Recipe[]> {
   const scores = new Map<string, number>();
   const matched = new Map<string, number>();
   const known = new Map<string, Recipe>();
@@ -189,7 +196,15 @@ async function findRecipes(intent: Intent): Promise<Recipe[]> {
     });
   }
 
-  const pool = [...scores.entries()].sort((a, b) => b[1] - a[1]).slice(0, POOL);
+  // Unless the user asked for a course ("kuch meetha"), main dishes beat desserts and sides on ties.
+  const notMain = intent.category
+    ? new Set<string>()
+    : new Set((await Promise.all(NOT_MAIN.map((c) => filterIds("c", c)))).flat());
+  const main = (id: string) => Number(!notMain.has(id));
+
+  const pool = [...scores.entries()]
+    .sort((a, b) => b[1] - a[1] || main(b[0]) - main(a[0]))
+    .slice(0, POOL);
   const recipes = (
     await Promise.all(pool.map(async ([id]) => known.get(id) ?? (await getRecipe(id))))
   )
@@ -211,6 +226,7 @@ async function findRecipes(intent: Intent): Promise<Recipe[]> {
       (a, b) =>
         Number(b.halal) - Number(a.halal) ||
         (scores.get(b.id) ?? 0) - (scores.get(a.id) ?? 0) ||
+        main(b.id) - main(a.id) ||
         coverage(b) - coverage(a) ||
         a.ingredients.length - b.ingredients.length,
     )

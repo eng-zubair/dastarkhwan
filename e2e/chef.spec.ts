@@ -17,6 +17,19 @@ test.describe("AI chef", () => {
     expect(sent).toEqual(["Chicken karahi kaise banayein?"]);
   });
 
+  test("shows the AI disclaimer under the chat box, not in the footer", async ({ page }) => {
+    await page.goto("/");
+    const note = page.getByText("AI-written recipes are marked. Always use your own judgement in the kitchen.");
+    await expect(note).toHaveCount(1);
+    await expect(note).toBeVisible();
+    await expect(page.getByRole("contentinfo").getByText(/own judgement/)).toHaveCount(0);
+
+    const box = await page.getByLabel("Ask the AI chef").locator("xpath=ancestor::form").boundingBox();
+    const noteBox = await note.boundingBox();
+    expect(noteBox!.y).toBeGreaterThan(box!.y + box!.height);
+    expect(noteBox!.y - (box!.y + box!.height)).toBeLessThan(40);
+  });
+
   test("sends a suggestion with one tap", async ({ page }) => {
     const sent = await mockChef(page);
     await page.goto("/");

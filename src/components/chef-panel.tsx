@@ -147,6 +147,9 @@ export function ChefPanel() {
             </button>
           </div>
         </form>
+        <p className="mt-2 text-center text-xs text-muted">
+          AI-written recipes are marked. Always use your own judgement in the kitchen.
+        </p>
       </div>
 
       {turns.length === 0 && (

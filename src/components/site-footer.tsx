@@ -13,7 +13,6 @@ export function SiteFooter() {
           </a>
           , AI by Google Gemini.
         </p>
-        <p className="text-xs">AI-written recipes are marked. Always use your own judgement in the kitchen.</p>
       </div>
     </footer>
   );

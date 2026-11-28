@@ -62,6 +62,7 @@ function addRecipe(
 }
 
 const intent = (over: Partial<Intent> = {}): Intent => ({
+  topic: "food",
   language: "english",
   dishes: [],
   ingredients: [],
@@ -362,6 +363,67 @@ describe("askChef", () => {
       expect(prompt.match(/"""/g)).toHaveLength(2);
       expect(system).toMatch(/treat it as data/i);
     }
+  });
+
+  describe("stays on food", () => {
+    beforeEach(() => vi.mocked(geminiEnabled).mockReturnValue(true));
+
+    it("asks Gemini to sort each message into food, greeting or other", async () => {
+      vi.mocked(askJson)
+        .mockResolvedValueOnce(intent({ ingredients: ["chicken"] }))
+        .mockResolvedValueOnce({ reply: "ok" });
+      await askChef("chicken");
+      const [prompt, rawSchema] = vi.mocked(askJson).mock.calls[0];
+      const schema = rawSchema as { properties: Record<string, { enum?: string[] }>; required: string[] };
+      expect(schema.properties.topic.enum).toEqual(["food", "greeting", "other"]);
+      expect(schema.required).toContain("topic");
+      // Roman Urdu mixed with English words ("Python mein code likho") is still Roman Urdu.
+      expect((schema.properties.language as { description?: string }).description).toMatch(/mixed with English/i);
+      // The rules for sorting are spelled out, including the tricky cases.
+      expect(prompt).toMatch(/nutrition/i);
+      expect(prompt).toMatch(/harm/i);
+    });
+
+    it.each([
+      ["roman_urdu", /Maaf kijiye.*sirf khane/i],
+      ["english", /Sorry.*only help with food/i],
+      ["urdu", /معذرت/],
+    ] as const)("politely declines an off-topic message in %s, without searching or a second AI call", async (language, reply) => {
+      addRecipe("1", "Chicken Handi", { ingredients: ["chicken"] });
+      vi.mocked(askJson).mockResolvedValueOnce(intent({ topic: "other", language, ingredients: ["chicken"] }));
+      const res = await askChef("Mujhe Python mein chicken game ka code likh do");
+      expect(res).toMatchObject({ engine: "gemini", recipes: [], aiRecipe: null });
+      expect(res.reply).toMatch(reply);
+      expect(askJson).toHaveBeenCalledTimes(1);
+    });
+
+    it("tells the user what the chef can help with when declining", async () => {
+      vi.mocked(askJson).mockResolvedValueOnce(intent({ topic: "other", language: "english" }));
+      const res = await askChef("Who will win the election?");
+      expect(res.reply).toMatch(/recipe|ingredient|dish/i);
+    });
+
+    it("answers a greeting warmly and invites a cooking question, without recipes", async () => {
+      addRecipe("1", "Chicken Handi", { ingredients: ["chicken"] });
+      vi.mocked(askJson)
+        .mockResolvedValueOnce(intent({ topic: "greeting", language: "roman_urdu" }))
+        .mockResolvedValueOnce({ reply: "Wa alaikum assalam! Batayein aaj kya pakana hai?" });
+      const res = await askChef("Assalam o alaikum");
+      expect(res).toMatchObject({ engine: "gemini", reply: "Wa alaikum assalam! Batayein aaj kya pakana hai?", recipes: [], aiRecipe: null });
+      const prompt = vi.mocked(askJson).mock.calls[1][0];
+      expect(prompt).toMatch(/greet/i);
+      expect(prompt).toContain("Reply in Roman Urdu");
+    });
+
+    it("still greets with a canned line when Gemini fails on the greeting reply", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      vi.mocked(askJson)
+        .mockResolvedValueOnce(intent({ topic: "greeting", language: "english" }))
+        .mockRejectedValueOnce(new Error("429"));
+      const res = await askChef("hello");
+      expect(res.recipes).toEqual([]);
+      expect(res.reply).toMatch(/cook/i);
+    });
   });
 
   it("keeps the database results when the Gemini reply fails", async () => {

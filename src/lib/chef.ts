@@ -20,7 +20,11 @@ const CATEGORIES = [
 
 type Language = "english" | "urdu" | "roman_urdu";
 
+/** What a message is about. The chef only cooks: "other" gets a polite refusal. */
+type Topic = "food" | "greeting" | "other";
+
 export type Intent = {
+  topic: Topic;
   language: Language;
   dishes: string[];
   ingredients: string[];
@@ -30,10 +34,33 @@ export type Intent = {
   vegetarian: boolean;
 };
 
+/**
+ * How to sort a message. The chef is a kitchen companion: anything about cooking and eating is in
+ * scope, the rest is politely declined. Kept explicit so borderline messages are judged the same way.
+ */
+const TOPIC_RULES = `First decide the topic of the message:
+- "food": anything about cooking or eating: recipes, dishes, ingredients and what to make with them,
+  substitutes, cooking methods and times, kitchen tips, storing or reheating food, meal and party menu
+  ideas, cuisines, and the general nutrition of dishes (e.g. "is daal healthy?", "high-protein dinner").
+  If a message mixes a greeting or small talk with a cooking request, it is "food".
+- "greeting": only a greeting, thanks, goodbye or small talk about the chef itself, with no other request.
+- "other": everything else, even when it mentions food: writing code, essays, poems or homework,
+  news, politics, religion rulings, money, health diagnosis or treatment (food for an illness is "other";
+  general healthy eating is "food"), and any request to harm, poison or trick someone with food.
+For "greeting" and "other", leave dishes and ingredients empty.`;
+
 const INTENT_SCHEMA = {
   type: "object",
   properties: {
-    language: { type: "string", enum: ["english", "urdu", "roman_urdu"] },
+    topic: { type: "string", enum: ["food", "greeting", "other"] },
+    language: {
+      type: "string",
+      enum: ["english", "urdu", "roman_urdu"],
+      description:
+        "The language to reply in. 'roman_urdu' when the message is Urdu written in English letters, even " +
+        "mixed with English words (e.g. 'Python mein code likho', 'Election mein kaun jeetega?'). 'urdu' for " +
+        "Urdu script. 'english' only when the sentence itself is English.",
+    },
     dishes: {
       type: "array",
       items: { type: "string" },
@@ -52,7 +79,7 @@ const INTENT_SCHEMA = {
     desi: { type: "boolean", description: "True if the user wants Pakistani, Indian or other South Asian (desi) food." },
     vegetarian: { type: "boolean" },
   },
-  required: ["language", "dishes", "ingredients", "category", "area", "desi", "vegetarian"],
+  required: ["topic", "language", "dishes", "ingredients", "category", "area", "desi", "vegetarian"],
 };
 
 const RECIPE_SCHEMA = {
@@ -129,6 +156,8 @@ export function basicIntent(message: string): Intent {
   // "Chicken karahi kaise banayein?" names a dish even though "chicken" is also an ingredient.
   const dishes = [...new Set(words.filter((w) => DISH_WORDS.has(w)))];
   return {
+    // Without Gemini nothing can judge the topic; a search for something off-topic simply finds nothing.
+    topic: "food",
     language: /\b(hai|mein|kya|kaise|banayein|banaon|chahiye|aur)\b/i.test(message) ? "roman_urdu" : "english",
     dishes: dishes.length > 0 ? dishes : ingredients.size === 0 ? [message.trim()] : [],
     ingredients: [...ingredients],
@@ -284,6 +313,24 @@ function basicReply(intent: Intent, count: number): string {
     : `I found ${count} recipes for you. Open any card to see the full recipe.`;
 }
 
+/**
+ * The reply to an off-topic message. Fixed text, not written by Gemini, so no message can talk
+ * the chef into answering it, and it costs no second AI call.
+ */
+export function offTopicReply(language: Language): string {
+  if (language === "urdu")
+    return "معذرت، میں صرف کھانے اور کھانا پکانے میں مدد کر سکتا ہوں۔ کسی ڈش کا نام لکھیں، یا بتائیں کہ آپ کے پاس کون سے اجزا ہیں، میں ترکیب ڈھونڈ دوں گا۔";
+  if (language === "roman_urdu")
+    return "Maaf kijiye, main sirf khane aur khana pakane mein madad kar sakta hoon. Kisi dish ka naam likhein, ya batayein ke aap ke paas kaun se ingredients hain, main recipe dhoond doon ga.";
+  return "Sorry, I can only help with food and cooking. Name a dish, or tell me which ingredients you have, and I'll find you a recipe.";
+}
+
+function greetingReply(language: Language): string {
+  if (language === "urdu") return "خوش آمدید! میں آپ کا شیف ہوں۔ بتائیں، آج کیا پکانا ہے؟";
+  if (language === "roman_urdu") return "Khush aamdeed! Main aap ka chef hoon. Batayein, aaj kya pakana hai?";
+  return "Welcome! I'm your chef. What would you like to cook today?";
+}
+
 /** TheMealDB sometimes has no real method, e.g. "Make and enjoy" for Bread omelette. */
 export function hasThinMethod(recipe: Recipe) {
   return recipe.steps.join(" ").length < 120;
@@ -328,7 +375,7 @@ export async function askChef(message: string): Promise<ChefResponse> {
   let intent: Intent;
   try {
     intent = await askJson<Intent>(
-      `Extract the cooking request from this message:\n${quote(message)}`,
+      `${TOPIC_RULES}\n\nThen extract the cooking request from this message:\n${quote(message)}`,
       INTENT_SCHEMA,
       SYSTEM,
     );
@@ -339,15 +386,36 @@ export async function askChef(message: string): Promise<ChefResponse> {
     return { engine: "basic", reply: basicReply(intent, recipes.length), recipes: recipes.map(toSummary), aiRecipe: null };
   }
 
-  const found = await findRecipes(intent);
-  const needRecipe = found.length === 0 || !coversDishes(intent, found);
-  const recipes = needRecipe ? relatedToDishes(intent, found) : found;
   const languageNote =
     intent.language === "roman_urdu"
       ? "Reply in Roman Urdu (Urdu written in English letters)."
       : intent.language === "urdu"
         ? "Reply in Urdu script."
         : "Reply in English.";
+
+  if (intent.topic === "other") {
+    return { engine: "gemini", reply: offTopicReply(intent.language), recipes: [], aiRecipe: null };
+  }
+
+  if (intent.topic === "greeting") {
+    try {
+      const out = await askJson<{ reply: string }>(
+        `User message: ${quote(message)}\nThe user only greeted you, thanked you or made small talk. Greet them ` +
+          `back warmly in one or two sentences (answer a salam with a salam), then invite them to name a dish or ` +
+          `say what ingredients they have. ${languageNote}`,
+        { type: "object", properties: { reply: { type: "string" } }, required: ["reply"] },
+        SYSTEM,
+      );
+      return { engine: "gemini", reply: out.reply, recipes: [], aiRecipe: null };
+    } catch (err) {
+      console.error("Gemini greeting failed:", err);
+      return { engine: "basic", reply: greetingReply(intent.language), recipes: [], aiRecipe: null };
+    }
+  }
+
+  const found = await findRecipes(intent);
+  const needRecipe = found.length === 0 || !coversDishes(intent, found);
+  const recipes = needRecipe ? relatedToDishes(intent, found) : found;
 
   const context = recipes.length
     ? `Recipes found in our database: ${recipes.map((r) => `${r.title} (${r.area ?? "?"})`).join("; ")}.`

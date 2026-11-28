@@ -36,6 +36,24 @@ test.describe("Home page", () => {
     expect(await card.evaluate((el) => getComputedStyle(el).outlineStyle)).not.toBe("none");
   });
 
+  test("sets the Urdu subtitle right beside the Desi Dastarkhwan heading", async ({ page, isMobile }) => {
+    await page.goto("/");
+    const h = (await page.getByRole("heading", { level: 2, name: "Desi Dastarkhwan" }).boundingBox())!;
+    const urdu = (await page.getByText("دیسی ذائقے").boundingBox())!;
+    if (isMobile) {
+      // Too narrow for one line: it wraps to sit right under the heading, at its left edge.
+      expect(Math.abs(urdu.x - h.x)).toBeLessThan(4);
+      expect(urdu.y - (h.y + h.height)).toBeGreaterThanOrEqual(0);
+      expect(urdu.y - (h.y + h.height)).toBeLessThan(8);
+    } else {
+      // Same line as the heading (their boxes overlap vertically), just after it.
+      expect(urdu.y).toBeLessThan(h.y + h.height);
+      expect(urdu.y + urdu.height).toBeGreaterThan(h.y);
+      expect(urdu.x - (h.x + h.width)).toBeGreaterThanOrEqual(0);
+      expect(urdu.x - (h.x + h.width)).toBeLessThan(32);
+    }
+  });
+
   test("credits TheMealDB in the footer without naming the AI provider", async ({ page }) => {
     await page.goto("/");
     const footer = page.getByRole("contentinfo");

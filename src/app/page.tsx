@@ -116,12 +116,15 @@ function SectionHeading({ eyebrow, title, text, href }: { eyebrow?: string; titl
   return (
     <div className="mb-6 flex items-end justify-between gap-4">
       <div>
-        {eyebrow && (
-          <p className="font-urdu text-sm text-brand" lang="ur" dir="rtl">
-            {eyebrow}
-          </p>
-        )}
-        <h2 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h2>
+        {/* The Urdu subtitle sits on the heading's line, right after it, sharing its baseline. */}
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <h2 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h2>
+          {eyebrow && (
+            <p className="font-urdu text-base text-brand sm:text-lg" lang="ur" dir="rtl">
+              {eyebrow}
+            </p>
+          )}
+        </div>
         <p className="mt-1 text-muted">{text}</p>
       </div>
       {href && (
